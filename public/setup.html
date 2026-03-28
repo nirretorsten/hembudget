@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HemBudget — Kom igång</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0e0f13;--surface:#161820;--surface2:#1e2029;--border:#2a2d3a;--text:#e8e9f0;--muted:#6b6f82;--accent:#c8a96e;--red:#c86e6e;--serif:'DM Serif Display',serif;--sans:'DM Sans',sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .wrap{width:100%;max-width:420px;padding:24px}
+  .logo{text-align:center;margin-bottom:32px}
+  .logo h1{font-family:var(--serif);font-size:36px;color:var(--accent)}
+  .logo p{color:var(--muted);font-size:13px;margin-top:4px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px}
+  .card h2{font-family:var(--serif);font-size:22px;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .form-group{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+  label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:11px 14px;border-radius:8px;font-family:var(--sans);font-size:14px;outline:none;transition:border-color .15s}
+  input:focus{border-color:var(--accent)}
+  input[type=color]{padding:4px 8px;height:42px;cursor:pointer}
+  .btn{width:100%;background:var(--accent);color:#0e0f13;border:none;padding:12px;border-radius:8px;font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;margin-top:8px;transition:opacity .15s}
+  .btn:hover{opacity:.85}
+  .error{color:var(--red);font-size:13px;margin-top:12px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo"><h1>HemBudget</h1><p>Ekonomi i balans</p></div>
+  <div class="card">
+    <h2>Välkommen!</h2>
+    <p class="sub">Lägg till den första personen i hushållet för att komma igång.</p>
+    <div class="form-group"><label>Ditt namn</label><input type="text" id="name" placeholder="Anna Svensson"></div>
+    <div class="form-group"><label>Din färg</label><input type="color" id="color" value="#c8a96e"></div>
+    <button class="btn" id="setup-btn">Kom igång</button>
+    <div class="error" id="err"></div>
+  </div>
+</div>
+<script>
+  document.getElementById('setup-btn').addEventListener('click', async () => {
+    const name = document.getElementById('name').value.trim();
+    const color = document.getElementById('color').value;
+    const err = document.getElementById('err');
+    if (!name) { err.textContent='Ange ditt namn'; err.style.display='block'; return; }
+    const r = await fetch('/api/setup', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,color})});
+    if (r.ok) window.location.href='/';
+    else { const d=await r.json(); err.textContent=d.error; err.style.display='block'; }
+  });
+</script>
+</body>
+</html>

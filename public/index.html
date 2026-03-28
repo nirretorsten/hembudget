@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HemBudget</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0e0f13;--surface:#161820;--surface2:#1e2029;--border:#2a2d3a;--text:#e8e9f0;--muted:#6b6f82;--accent:#c8a96e;--accent2:#8eb4c8;--green:#6ec8a0;--red:#c86e6e;--serif:'DM Serif Display',serif;--sans:'DM Sans',sans-serif;--radius:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+.layout{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:32px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:hidden}
+.logo{padding:0 28px 28px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.logo h1{font-family:var(--serif);font-size:22px;color:var(--accent)}
+.logo p{color:var(--muted);font-size:12px;margin-top:2px}
+.nav{flex:1;padding:0 12px}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:8px;cursor:pointer;color:var(--muted);border:none;background:none;width:100%;text-align:left;font-size:14px;font-family:var(--sans);transition:all .15s;margin-bottom:2px}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--surface2);color:var(--accent)}
+
+/* User switcher in sidebar */
+.sidebar-footer{padding:16px 12px 0;border-top:1px solid var(--border);margin-top:auto}
+.sidebar-footer-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:0 8px;margin-bottom:8px}
+.user-list{display:flex;flex-direction:column;gap:2px;max-height:200px;overflow-y:auto}
+.user-option{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;border:none;background:none;width:100%;font-family:var(--sans);font-size:13px;color:var(--muted);transition:all .15s}
+.user-option:hover{background:var(--surface2);color:var(--text)}
+.user-option.active{background:var(--surface2);color:var(--text)}
+.user-option.active .u-name{font-weight:500}
+.u-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;color:#0e0f13;flex-shrink:0}
+.u-check{margin-left:auto;color:var(--accent);font-size:16px;opacity:0}
+.user-option.active .u-check{opacity:1}
+
+/* Main */
+.main{padding:40px 48px;overflow-y:auto}
+.page{display:none}
+.page.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.page-header{margin-bottom:32px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.page-header-text h2{font-family:var(--serif);font-size:32px;letter-spacing:-.5px}
+.page-header-text p{color:var(--muted);margin-top:4px}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi.income::before{background:var(--green)}
+.kpi.expense::before{background:var(--red)}
+.kpi.balance::before{background:var(--accent)}
+.kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px}
+.kpi-value{font-family:var(--serif);font-size:28px;letter-spacing:-.5px}
+.kpi.income .kpi-value{color:var(--green)}
+.kpi.expense .kpi-value{color:var(--red)}
+.kpi.balance .kpi-value{color:var(--accent)}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.chart-full{margin-bottom:20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+.card-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:20px}
+.chart-wrap{position:relative}
+.pie-legend{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:13px}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-label{flex:1;color:var(--text)}
+.legend-val{color:var(--muted)}
+
+/* Controls */
+.controls-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+input[type=month]{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--sans);font-size:14px;cursor:pointer;outline:none}
+input[type=month]:focus{border-color:var(--accent)}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:10px;width:fit-content}
+.tab{padding:7px 18px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--muted);border:none;background:none;font-family:var(--sans);transition:all .15s}
+.tab.active{background:var(--surface);color:var(--text)}
+
+/* Transactions */
+.tx-list{display:flex;flex-direction:column;gap:1px}
+.tx-item{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:14px;padding:12px 16px;border-radius:8px;transition:background .1s}
+.tx-item:hover{background:var(--surface2)}
+.tx-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;color:#0e0f13;flex-shrink:0}
+.tx-desc{font-size:14px}
+.tx-cat{font-size:11px;color:var(--muted);margin-top:1px}
+.tx-date{color:var(--muted);font-size:12px;white-space:nowrap}
+.tx-amount{font-family:var(--serif);font-size:16px;text-align:right;white-space:nowrap}
+.tx-amount.income{color:var(--green)}
+.tx-amount.expense{color:var(--red)}
+.tx-delete{opacity:0;cursor:pointer;background:none;border:none;color:var(--muted);padding:4px;border-radius:4px;transition:all .1s;font-size:16px}
+.tx-item:hover .tx-delete{opacity:1}
+.tx-delete:hover{color:var(--red);background:rgba(200,110,110,.1)}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group.full{grid-column:1/-1}
+label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+input,select{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:8px;font-family:var(--sans);font-size:14px;outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus{border-color:var(--accent)}
+select option{background:var(--surface2)}
+input[type=color]{padding:4px 8px;height:42px;cursor:pointer}
+
+/* Users page */
+.users-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:28px}
+.user-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:flex;align-items:center;gap:14px}
+.user-card-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500;color:#0e0f13;flex-shrink:0}
+.user-card-name{font-weight:500;font-size:15px}
+.user-card-email{font-size:12px;color:var(--muted);margin-top:2px}
+.user-card-role{font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-top:4px}
+.user-card-actions{margin-left:auto;display:flex;gap:6px}
+.icon-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px;transition:all .15s;font-family:var(--sans)}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn.danger:hover{border-color:var(--red);color:var(--red)}
+
+/* Buttons */
+.btn{background:var(--accent);color:#0e0f13;border:none;padding:11px 24px;border-radius:8px;font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;transition:opacity .15s}
+.btn:hover{opacity:.88}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--surface2);opacity:1}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;width:100%;max-width:440px;transform:translateY(20px);transition:transform .2s}
+.modal-overlay.open .modal{transform:none}
+.modal h3{font-family:var(--serif);font-size:22px;margin-bottom:20px}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
+
+/* User picker overlay */
+.picker-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .25s}
+.picker-overlay.open{opacity:1;pointer-events:all}
+.picker{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;width:100%;max-width:480px;transform:translateY(24px);transition:transform .25s}
+.picker-overlay.open .picker{transform:none}
+.picker h2{font-family:var(--serif);font-size:28px;margin-bottom:6px;text-align:center}
+.picker p{color:var(--muted);text-align:center;margin-bottom:32px;font-size:14px}
+.picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.picker-user{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px;border-radius:12px;border:2px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s;font-family:var(--sans)}
+.picker-user:hover{border-color:var(--accent);transform:translateY(-2px)}
+.picker-avatar{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:500;color:#0e0f13}
+.picker-name{font-size:14px;color:var(--text);font-weight:500;text-align:center}
+
+/* Active user badge in header */
+.active-user-badge{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);padding:6px 12px 6px 6px;border-radius:24px;cursor:pointer;transition:all .15s;flex-shrink:0}
+.active-user-badge:hover{border-color:var(--accent)}
+.active-user-badge .u-avatar{width:26px;height:26px;font-size:10px}
+.active-user-badge span{font-size:13px;color:var(--text)}
+
+.empty{text-align:center;padding:48px;color:var(--muted)}
+.empty span{font-size:32px;display:block;margin-bottom:8px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--green);padding:12px 20px;border-radius:8px;font-size:13px;color:var(--text);transform:translateY(80px);opacity:0;transition:all .25s;pointer-events:none;z-index:200}
+.toast.show{transform:none;opacity:1}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}.kpi-grid{grid-template-columns:1fr}.charts-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.main{padding:24px 20px}}
+</style>
+</head>
+<body>
+
+<!-- User picker overlay -->
+<div class="picker-overlay" id="picker-overlay">
+  <div class="picker">
+    <h2>Vem är du?</h2>
+    <p>Välj ditt namn för att fortsätta</p>
+    <div class="picker-grid" id="picker-grid"></div>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo"><h1>HemBudget</h1><p>Ekonomi i balans</p></div>
+    <nav class="nav">
+      <button class="nav-item active" data-page="overview">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Översikt
+      </button>
+      <button class="nav-item" data-page="transactions">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Transaktioner
+      </button>
+      <button class="nav-item" data-page="add">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        Lägg till
+      </button>
+      <button class="nav-item" data-page="users">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/><path d="M16 3.13a4 4 0 010 7.75M21 21v-2a4 4 0 00-3-3.87"/></svg>
+        Användare
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-footer-label">Byt person</div>
+      <div class="user-list" id="sidebar-user-list"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- Overview -->
+    <div class="page active" id="page-overview">
+      <div class="page-header">
+        <div class="page-header-text"><h2>Översikt</h2><p>Din ekonomiska sammanfattning</p></div>
+        <div class="active-user-badge" id="header-user-badge" onclick="showPicker()">
+          <div class="u-avatar" id="badge-avatar"></div>
+          <span id="badge-name">—</span>
+        </div>
+      </div>
+      <div class="controls-bar"><input type="month" id="overview-month"></div>
+      <div class="kpi-grid">
+        <div class="kpi income"><div class="kpi-label">Inkomster</div><div class="kpi-value" id="kpi-income">— kr</div></div>
+        <div class="kpi expense"><div class="kpi-label">Utgifter</div><div class="kpi-value" id="kpi-expense">— kr</div></div>
+        <div class="kpi balance"><div class="kpi-label">Saldo</div><div class="kpi-value" id="kpi-balance">— kr</div></div>
+      </div>
+      <div class="chart-full"><div class="card">
+        <div class="card-title">Inkomster &amp; Utgifter — senaste 12 månader</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chart-monthly"></canvas></div>
+      </div></div>
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-title">Utgifter per kategori</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-expense-pie"></canvas></div>
+          <div class="pie-legend" id="expense-legend"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Inkomster per kategori</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-income-pie"></canvas></div>
+          <div class="pie-legend" id="income-legend"></div>
+        </div>
+      </div>
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-title">Utgifter per person</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-user-expense"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Inkomster per person</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-user-income"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transactions -->
+    <div class="page" id="page-transactions">
+      <div class="page-header">
+        <div class="page-header-text"><h2>Transaktioner</h2><p>Alla in- och utbetalningar</p></div>
+        <div class="active-user-badge" onclick="showPicker()">
+          <div class="u-avatar" id="badge-avatar2"></div>
+          <span id="badge-name2">—</span>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <input type="month" id="tx-month">
+        <div class="tabs">
+          <button class="tab active" data-filter="all">Alla</button>
+          <button class="tab" data-filter="income">Inkomster</button>
+          <button class="tab" data-filter="expense">Utgifter</button>
+        </div>
+      </div>
+      <div class="card"><div class="tx-list" id="tx-list"></div></div>
+    </div>
+
+    <!-- Add -->
+    <div class="page" id="page-add">
+      <div class="page-header">
+        <div class="page-header-text"><h2>Lägg till</h2><p>Registrera en ny transaktion</p></div>
+        <div class="active-user-badge" onclick="showPicker()">
+          <div class="u-avatar" id="badge-avatar3"></div>
+          <span id="badge-name3">—</span>
+        </div>
+      </div>
+      <div class="card" style="max-width:600px">
+        <div class="form-grid">
+          <div class="form-group"><label>Typ</label>
+            <select id="f-type"><option value="expense">Utgift</option><option value="income">Inkomst</option></select>
+          </div>
+          <div class="form-group"><label>Datum</label><input type="date" id="f-date"></div>
+          <div class="form-group"><label>Kategori</label>
+            <select id="f-category">
+              <option>Mat &amp; Dryck</option><option>Bostad</option><option>Transport</option>
+              <option>Nöje &amp; Fritid</option><option>Kläder &amp; Mode</option>
+              <option>Hälsa &amp; Sjukvård</option><option>Sparande</option>
+              <option>Lön</option><option>Övrigt</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Belopp (kr)</label><input type="number" id="f-amount" placeholder="0" min="0" step="0.01"></div>
+          <div class="form-group full"><label>Beskrivning</label><input type="text" id="f-desc" placeholder="T.ex. ICA-handel, Hyra mars..."></div>
+          <div class="form-group full"><label>Registrera för</label><select id="f-user"></select></div>
+          <div class="form-group full" style="display:flex;gap:10px;justify-content:flex-end">
+            <button class="btn btn-ghost" id="clear-btn">Rensa</button>
+            <button class="btn" id="save-btn">Spara transaktion</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users -->
+    <div class="page" id="page-users">
+      <div class="page-header"><div class="page-header-text"><h2>Användare</h2><p>Hantera hushållets medlemmar</p></div></div>
+      <div class="users-grid" id="users-grid"></div>
+      <button class="btn" id="add-user-btn">+ Lägg till person</button>
+    </div>
+
+  </main>
+</div>
+
+<!-- User modal -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <h3 id="modal-title">Lägg till person</h3>
+    <div class="form-grid">
+      <div class="form-group full"><label>Namn</label><input type="text" id="m-name" placeholder="Anna Svensson"></div>
+      <div class="form-group full"><label>E-post (valfritt)</label><input type="email" id="m-email" placeholder="anna@exempel.se"></div>
+      <div class="form-group"><label>Roll</label>
+        <select id="m-role"><option value="member">Medlem</option><option value="admin">Admin</option></select>
+      </div>
+      <div class="form-group"><label>Färg</label><input type="color" id="m-color" value="#c8a96e"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="modal-cancel">Avbryt</button>
+      <button class="btn" id="modal-save">Spara</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const fmt = n => new Intl.NumberFormat('sv-SE',{style:'currency',currency:'SEK',maximumFractionDigits:0}).format(n);
+const today = () => new Date().toISOString().slice(0,10);
+const thisMonth = () => new Date().toISOString().slice(0,7);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const initials = name => (name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+const PALETTE = ['#c8a96e','#6ec8a0','#8eb4c8','#c86e6e','#b08ec8','#c8b56e','#6ec8b5','#c88e6e','#7ec86e','#6e8ec8'];
+
+let allUsers = [];
+let currentUser = null;
+let allTx = [];
+let txFilter = 'all';
+let editingUserId = null;
+let charts = {};
+
+Chart.defaults.color = '#6b6f82';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.plugins.legend.display = false;
+
+function destroyChart(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+function makePie(id,labels,data,colors){
+  destroyChart(id);
+  const ctx=document.getElementById(id); if(!ctx)return;
+  charts[id]=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0,hoverOffset:6}]},options:{cutout:'70%',plugins:{tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},animation:{animateRotate:true,duration:600}}});
+}
+function makePieLegend(cid,labels,values,colors){
+  const el=document.getElementById(cid); if(!el)return;
+  const total=values.reduce((a,b)=>a+b,0);
+  el.innerHTML=labels.map((l,i)=>`<div class="legend-item"><div class="legend-dot" style="background:${colors[i]}"></div><span class="legend-label">${esc(l)}</span><span class="legend-val">${fmt(values[i])} (${total>0?Math.round(values[i]/total*100):0}%)</span></div>`).join('');
+}
+function makeBar(id,labels,incData,expData){
+  destroyChart(id);
+  const ctx=document.getElementById(id); if(!ctx)return;
+  charts[id]=new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:'Inkomster',data:incData,backgroundColor:'rgba(110,200,160,.7)',borderRadius:4,borderSkipped:false},{label:'Utgifter',data:expData,backgroundColor:'rgba(200,110,110,.7)',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'top',labels:{color:'#6b6f82',boxWidth:10,boxHeight:10,padding:16}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmt(c.raw)}}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b6f82'}},y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b6f82',callback:v=>fmt(v)}}}}});
+}
+function makePersonBar(id,labels,data,colors){
+  destroyChart(id);
+  const ctx=document.getElementById(id); if(!ctx)return;
+  charts[id]=new Chart(ctx,{type:'bar',data:{labels,datasets:[{data,backgroundColor:colors,borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b6f82'}},y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b6f82',callback:v=>fmt(v)}}}}});
+}
+
+// User picker
+function showPicker(){
+  renderPickerGrid();
+  document.getElementById('picker-overlay').classList.add('open');
+}
+function hidePicker(){ document.getElementById('picker-overlay').classList.remove('open'); }
+
+function renderPickerGrid(){
+  const grid=document.getElementById('picker-grid');
+  grid.innerHTML=allUsers.map(u=>`
+    <button class="picker-user" onclick="selectUser(${u.id})">
+      <div class="picker-avatar" style="background:${u.color}">${initials(u.name)}</div>
+      <span class="picker-name">${esc(u.name)}</span>
+    </button>`).join('');
+}
+
+window.selectUser = (id) => {
+  currentUser = allUsers.find(u=>u.id===id);
+  if (!currentUser) return;
+  localStorage.setItem('hembudget_user', id);
+  hidePicker();
+  updateUserUI();
+  // Set the "Registrera för" select to current user
+  const sel=document.getElementById('f-user');
+  if(sel) sel.value=id;
+};
+
+function updateUserUI(){
+  if (!currentUser) return;
+  ['','2','3'].forEach(s=>{
+    const av=document.getElementById('badge-avatar'+s);
+    const nm=document.getElementById('badge-name'+s);
+    if(av){av.textContent=initials(currentUser.name);av.style.background=currentUser.color;}
+    if(nm) nm.textContent=currentUser.name;
+  });
+  renderSidebarUsers();
+}
+
+function renderSidebarUsers(){
+  const list=document.getElementById('sidebar-user-list');
+  list.innerHTML=allUsers.map(u=>`
+    <button class="user-option ${currentUser&&u.id===currentUser.id?'active':''}" onclick="selectUser(${u.id})">
+      <div class="u-avatar" style="background:${u.color}">${initials(u.name)}</div>
+      <span class="u-name">${esc(u.name)}</span>
+      <span class="u-check">✓</span>
+    </button>`).join('');
+}
+
+// Nav
+document.querySelectorAll('.nav-item').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('page-'+btn.dataset.page).classList.add('active');
+    if(btn.dataset.page==='users') loadUsersPage();
+  });
+});
+
+// Months
+document.getElementById('overview-month').value=thisMonth();
+document.getElementById('tx-month').value=thisMonth();
+document.getElementById('f-date').value=today();
+document.getElementById('overview-month').addEventListener('change',loadOverview);
+document.getElementById('tx-month').addEventListener('change',loadTransactions);
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    txFilter=tab.dataset.filter;
+    renderTransactions();
+  });
+});
+
+// Init
+async function init(){
+  const r=await fetch('/api/setup-needed');
+  const d=await r.json();
+  if(d.needed){window.location.href='/setup.html';return;}
+
+  await loadAllUsers();
+
+  // Restore last user from localStorage
+  const saved=parseInt(localStorage.getItem('hembudget_user'));
+  const restored=saved && allUsers.find(u=>u.id===saved);
+  if(restored){ currentUser=restored; updateUserUI(); }
+  else { showPicker(); }
+
+  await loadOverview();
+  await loadTransactions();
+}
+
+async function loadAllUsers(){
+  const r=await fetch('/api/users');
+  allUsers=await r.json();
+  // Update f-user select
+  const sel=document.getElementById('f-user');
+  sel.innerHTML=allUsers.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  if(currentUser) sel.value=currentUser.id;
+  renderSidebarUsers();
+}
+
+async function loadOverview(){
+  const month=document.getElementById('overview-month').value;
+  const r=await fetch('/api/summary2?month='+month);
+  const d=await r.json();
+  document.getElementById('kpi-income').textContent=fmt(d.income);
+  document.getElementById('kpi-expense').textContent=fmt(d.expense);
+  document.getElementById('kpi-balance').textContent=fmt(d.balance);
+
+  const months=[...new Set(d.monthly.map(m=>m.month))].sort();
+  const labels=months.map(m=>{const[y,mo]=m.split('-');return['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'][parseInt(mo)-1]+' '+y.slice(2);});
+  makeBar('chart-monthly',labels,months.map(m=>d.monthly.find(x=>x.month===m&&x.type==='income')?.total||0),months.map(m=>d.monthly.find(x=>x.month===m&&x.type==='expense')?.total||0));
+
+  const expCats=d.byCategory.filter(c=>c.type==='expense');
+  const incCats=d.byCategory.filter(c=>c.type==='income');
+  makePie('chart-expense-pie',expCats.map(c=>c.category),expCats.map(c=>c.total),PALETTE);
+  makePieLegend('expense-legend',expCats.map(c=>c.category),expCats.map(c=>c.total),PALETTE);
+  makePie('chart-income-pie',incCats.map(c=>c.category),incCats.map(c=>c.total),PALETTE);
+  makePieLegend('income-legend',incCats.map(c=>c.category),incCats.map(c=>c.total),PALETTE);
+
+  const userExp=d.byUser.filter(u=>u.type==='expense');
+  const userInc=d.byUser.filter(u=>u.type==='income');
+  makePersonBar('chart-user-expense',userExp.map(u=>u.name||'Okänd'),userExp.map(u=>u.total),userExp.map(u=>u.color||'#c8a96e'));
+  makePersonBar('chart-user-income',userInc.map(u=>u.name||'Okänd'),userInc.map(u=>u.total),userInc.map(u=>u.color||'#6ec8a0'));
+}
+
+async function loadTransactions(){
+  const month=document.getElementById('tx-month').value;
+  allTx=await(await fetch('/api/transactions?month='+month)).json();
+  renderTransactions();
+}
+
+function renderTransactions(){
+  const list=document.getElementById('tx-list');
+  const filtered=txFilter==='all'?allTx:allTx.filter(t=>t.type===txFilter);
+  if(!filtered.length){list.innerHTML='<div class="empty"><span>📭</span>Inga transaktioner</div>';return;}
+  list.innerHTML=filtered.map(t=>`
+    <div class="tx-item">
+      <div class="tx-avatar" style="background:${t.user_color||'#c8a96e'}" title="${esc(t.user_name||'')}">${initials(t.user_name)}</div>
+      <div><div class="tx-desc">${esc(t.description)}</div><div class="tx-cat">${esc(t.category)}${t.user_name?' · '+esc(t.user_name):''}</div></div>
+      <div class="tx-date">${t.date}</div>
+      <div class="tx-amount ${t.type}">${t.type==='income'?'+':'−'}${fmt(t.amount)}</div>
+      <button class="tx-delete" onclick="deleteTx(${t.id})">×</button>
+    </div>`).join('');
+}
+
+window.deleteTx=async(id)=>{
+  await fetch('/api/transactions/'+id,{method:'DELETE'});
+  await loadTransactions();
+  await loadOverview();
+  showToast('Transaktion borttagen');
+};
+
+document.getElementById('save-btn').addEventListener('click',async()=>{
+  const type=document.getElementById('f-type').value;
+  const category=document.getElementById('f-category').value;
+  const description=document.getElementById('f-desc').value.trim();
+  const amount=parseFloat(document.getElementById('f-amount').value);
+  const date=document.getElementById('f-date').value;
+  const user_id=document.getElementById('f-user').value;
+  if(!description||!amount||!date){showToast('Fyll i alla fält',true);return;}
+  await fetch('/api/transactions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,category,description,amount,date,user_id})});
+  document.getElementById('f-desc').value='';
+  document.getElementById('f-amount').value='';
+  document.getElementById('f-date').value=today();
+  showToast('Transaktion sparad ✓');
+  loadTransactions();
+  loadOverview();
+});
+
+document.getElementById('clear-btn').addEventListener('click',()=>{
+  document.getElementById('f-desc').value='';
+  document.getElementById('f-amount').value='';
+  document.getElementById('f-date').value=today();
+});
+
+// Users page
+async function loadUsersPage(){
+  await loadAllUsers();
+  const grid=document.getElementById('users-grid');
+  grid.innerHTML=allUsers.map(u=>`
+    <div class="user-card">
+      <div class="user-card-avatar" style="background:${u.color}">${initials(u.name)}</div>
+      <div>
+        <div class="user-card-name">${esc(u.name)}</div>
+        ${u.email?`<div class="user-card-email">${esc(u.email)}</div>`:''}
+        <div class="user-card-role">${u.role==='admin'?'Admin':'Medlem'}</div>
+      </div>
+      <div class="user-card-actions">
+        <button class="icon-btn" onclick="openEditUser(${u.id},'${esc(u.name)}','${esc(u.email||'')}','${u.role}','${u.color}')">Redigera</button>
+        <button class="icon-btn danger" onclick="deleteUser(${u.id},'${esc(u.name)}')">Ta bort</button>
+      </div>
+    </div>`).join('');
+}
+
+document.getElementById('add-user-btn').addEventListener('click',()=>{
+  editingUserId=null;
+  document.getElementById('modal-title').textContent='Lägg till person';
+  document.getElementById('m-name').value='';
+  document.getElementById('m-email').value='';
+  document.getElementById('m-role').value='member';
+  document.getElementById('m-color').value='#c8a96e';
+  document.getElementById('user-modal').classList.add('open');
+});
+
+window.openEditUser=(id,name,email,role,color)=>{
+  editingUserId=id;
+  document.getElementById('modal-title').textContent='Redigera person';
+  document.getElementById('m-name').value=name;
+  document.getElementById('m-email').value=email;
+  document.getElementById('m-role').value=role;
+  document.getElementById('m-color').value=color;
+  document.getElementById('user-modal').classList.add('open');
+};
+
+document.getElementById('modal-cancel').addEventListener('click',()=>document.getElementById('user-modal').classList.remove('open'));
+document.getElementById('user-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('open');});
+
+document.getElementById('modal-save').addEventListener('click',async()=>{
+  const body={name:document.getElementById('m-name').value,email:document.getElementById('m-email').value,role:document.getElementById('m-role').value,color:document.getElementById('m-color').value};
+  let r;
+  if(editingUserId) r=await fetch('/api/users/'+editingUserId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  else r=await fetch('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const d=await r.json();showToast(d.error,true);return;}
+  document.getElementById('user-modal').classList.remove('open');
+  showToast(editingUserId?'Person uppdaterad':'Person tillagd ✓');
+  loadUsersPage();
+  await loadAllUsers();
+});
+
+window.deleteUser=async(id,name)=>{
+  if(!confirm('Ta bort '+name+'?')) return;
+  const r=await fetch('/api/users/'+id,{method:'DELETE'});
+  if(!r.ok){const d=await r.json();showToast(d.error,true);return;}
+  if(currentUser&&currentUser.id===id){currentUser=null;showPicker();}
+  loadUsersPage();
+  showToast('Person borttagen');
+};
+
+function showToast(msg,err=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.borderLeftColor=err?'var(--red)':'var(--green)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+init();
+</script>
+</body>
+</html>

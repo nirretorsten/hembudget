@@ -1,0 +1,11 @@
+{
+  "name": "hembudget",
+  "version": "3.0.0",
+  "description": "Hushållsbudget-app",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": {
+    "express": "^4.18.2",
+    "better-sqlite3": "^9.4.3"
+  }
+}
